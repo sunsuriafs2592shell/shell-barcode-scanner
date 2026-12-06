@@ -3,10 +3,13 @@
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shell Barcode Scanner</title>
-  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <script src="https://unpkg.com/@zxing/browser@0.2.1"></script>
 
   <style>
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
     body {
       margin: 0;
@@ -24,11 +27,15 @@
       text-align: center;
     }
 
-    h2 { color: #d71920; }
+    h2 {
+      color: #d71920;
+    }
 
-    #reader {
+    video {
       width: 100%;
       margin-top: 15px;
+      border-radius: 10px;
+      background: #222;
     }
 
     #message {
@@ -54,76 +61,91 @@
 <body>
   <div class="container">
     <h2>SHELL BARCODE SCANNER</h2>
+
     <p>Halakan kamera pada barcode barang.</p>
 
-    <div id="reader"></div>
-    <div id="message">Sedang mengaktifkan kamera...</div>
+    <video id="video" autoplay muted playsinline></video>
 
-    <button onclick="closeScanner()">TUTUP KAMERA</button>
+    <div id="message">
+      Sedang mengaktifkan kamera...
+    </div>
+
+    <button onclick="closeScanner()">
+      TUTUP KAMERA
+    </button>
   </div>
 
   <script>
-    let scanner = null;
+    let codeReader = null;
+    let cameraControls = null;
     let busy = false;
 
     async function startScan() {
       try {
-        scanner = new Html5Qrcode("reader", {
-          formatsToSupport: [
-  Html5QrcodeSupportedFormats.EAN_8,
-  Html5QrcodeSupportedFormats.EAN_13,
-  Html5QrcodeSupportedFormats.UPC_E
-]
-        });
+        if (!window.ZXingBrowser) {
+          throw new Error("ZXing gagal dimuatkan.");
+        }
 
-        await scanner.start(
-          { facingMode: "environment" },
-          {
-            fps: 10,
-            videoConstraints: {
-              facingMode: "environment",
-              width: { ideal: 1280 },
-              height: { ideal: 720 }
-            }
-          },
-          async (decodedText) => {
-            if (busy) return;
-            busy = true;
+        codeReader =
+          new ZXingBrowser.BrowserMultiFormatReader();
 
-            document.getElementById("message").textContent =
-              "Barcode berjaya dibaca: " + decodedText;
+        const video = document.getElementById("video");
 
-            try {
-              await scanner.stop();
-            } catch (e) {}
+        document.getElementById("message").textContent =
+          "Meminta kebenaran kamera...";
 
-            if (window.opener && !window.opener.closed) {
-              window.opener.postMessage({
-                type: "SHELL_BARCODE_RESULT",
-                barcode: decodedText
-              }, "*");
-            } else {
+        cameraControls =
+          await codeReader.decodeFromConstraints(
+            {
+              audio: false,
+              video: {
+                facingMode: { ideal: "environment" },
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+              }
+            },
+            video,
+            (result, error, controls) => {
+
+              if (!result || busy) return;
+
+              busy = true;
+
+              const barcode = result.getText();
+
               document.getElementById("message").textContent =
-                "Barcode dibaca: " + decodedText;
+                "Barcode berjaya dibaca: " + barcode;
+
+              if (controls) {
+                controls.stop();
+              }
+
+              if (window.opener && !window.opener.closed) {
+
+                window.opener.postMessage({
+                  type: "SHELL_BARCODE_RESULT",
+                  barcode: barcode
+                }, "https://script.google.com");
+
+              } else {
+                document.getElementById("message").textContent =
+                  "Barcode dibaca: " + barcode;
+              }
             }
-          },
-          () => {}
-        );
+          );
 
         document.getElementById("message").textContent =
           "Kamera aktif. Halakan pada barcode.";
 
       } catch (error) {
         document.getElementById("message").textContent =
-          "Tidak dapat membuka kamera: " + error;
+          "Tidak dapat membuka kamera: " + error.message;
       }
     }
 
-    async function closeScanner() {
-      if (scanner) {
-        try {
-          await scanner.stop();
-        } catch (e) {}
+    function closeScanner() {
+      if (cameraControls) {
+        cameraControls.stop();
       }
 
       window.close();
