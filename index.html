@@ -1,10 +1,10 @@
-
 <!DOCTYPE html>
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shell Barcode Scanner</title>
-  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 
   <style>
     * { box-sizing: border-box; }
@@ -27,14 +27,12 @@
 
     h2 { color: #d71920; }
 
-    #reader {
+    video {
       width: 100%;
+      height: auto;
       margin-top: 15px;
-      overflow: hidden;
-    }
-
-    #reader video {
-      object-fit: cover;
+      border-radius: 10px;
+      background: black;
     }
 
     #message {
@@ -62,68 +60,80 @@
     <h2>SHELL BARCODE SCANNER</h2>
     <p>Halakan kamera pada barcode barang.</p>
 
-    <div id="reader"></div>
+    <video id="video" autoplay muted playsinline></video>
+
     <div id="message">Sedang mengaktifkan kamera...</div>
 
     <button onclick="closeScanner()">TUTUP KAMERA</button>
   </div>
 
   <script>
-    let scanner = null;
+    let codeReader = null;
+    let scannerControls = null;
     let busy = false;
 
     async function startScan() {
       try {
-        scanner = new Html5Qrcode("reader", {
-          formatsToSupport: [
-            Html5QrcodeSupportedFormats.EAN_13,
-            Html5QrcodeSupportedFormats.EAN_8,
-            Html5QrcodeSupportedFormats.UPC_A,
-            Html5QrcodeSupportedFormats.UPC_E,
-            Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39,
-            Html5QrcodeSupportedFormats.ITF,
-            Html5QrcodeSupportedFormats.CODABAR
-          ]
-        });
-
-        const cameras = await Html5Qrcode.getCameras();
-
-        if (!cameras || cameras.length === 0) {
-          throw new Error("Kamera tidak dijumpai.");
+        if (!window.ZXing) {
+          throw new Error("Scanner gagal dimuatkan.");
         }
 
-        const backCamera =
-          cameras.find(camera =>
-            /back|rear|environment/i.test(camera.label)
-          ) || cameras[cameras.length - 1];
+        const hints = new Map();
 
-        await scanner.start(
-          backCamera.id,
-          {
-            fps: 15,
-            aspectRatio: 1.777,
-            disableFlip: true
-          },
-          async (decodedText) => {
-            if (busy) return;
-            busy = true;
+        hints.set(
+          ZXing.DecodeHintType.POSSIBLE_FORMATS,
+          [
+            ZXing.BarcodeFormat.EAN_13,
+            ZXing.BarcodeFormat.EAN_8,
+            ZXing.BarcodeFormat.UPC_A,
+            ZXing.BarcodeFormat.UPC_E,
+            ZXing.BarcodeFormat.CODE_128,
+            ZXing.BarcodeFormat.CODE_39,
+            ZXing.BarcodeFormat.ITF
+          ]
+        );
 
-            document.getElementById("message").textContent =
-              "Barcode berjaya dibaca: " + decodedText;
+        hints.set(
+          ZXing.DecodeHintType.TRY_HARDER,
+          true
+        );
 
-            try {
-              await scanner.stop();
-            } catch (e) {}
+        codeReader = new ZXing.BrowserMultiFormatReader(hints);
 
-            if (window.opener && !window.opener.closed) {
-              window.opener.postMessage({
-                type: "SHELL_BARCODE_RESULT",
-                barcode: decodedText
-              }, "*");
+        codeReader.timeBetweenDecodingAttempts = 100;
+
+        document.getElementById("message").textContent =
+          "Kamera sedang dibuka...";
+
+        await codeReader.decodeFromVideoDevice(
+          undefined,
+          document.getElementById("video"),
+          (result, error, controls) => {
+
+            if (controls) {
+              scannerControls = controls;
             }
-          },
-          () => {}
+
+            if (result && !busy) {
+              busy = true;
+
+              const barcode = result.getText();
+
+              document.getElementById("message").textContent =
+                "Barcode berjaya dibaca: " + barcode;
+
+              if (scannerControls) {
+                scannerControls.stop();
+              }
+
+              if (window.opener && !window.opener.closed) {
+                window.opener.postMessage({
+                  type: "SHELL_BARCODE_RESULT",
+                  barcode: barcode
+                }, "*");
+              }
+            }
+          }
         );
 
         document.getElementById("message").textContent =
@@ -131,16 +141,20 @@
 
       } catch (error) {
         document.getElementById("message").textContent =
-          "Tidak dapat membuka kamera: " + error;
+          "Tidak dapat membuka scanner: " + error.message;
       }
     }
 
-    async function closeScanner() {
-      if (scanner) {
-        try {
-          await scanner.stop();
-        } catch (e) {}
-      }
+    function closeScanner() {
+      try {
+        if (scannerControls) {
+          scannerControls.stop();
+        }
+
+        if (codeReader) {
+          codeReader.reset();
+        }
+      } catch (e) {}
 
       window.close();
     }
