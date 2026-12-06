@@ -4,14 +4,18 @@
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shell Barcode Scanner</title>
+
   <script src="https://unpkg.com/html5-qrcode"></script>
+
   <style>
     body {
       font-family: Arial, sans-serif;
       background: #f4f4f4;
       text-align: center;
       padding: 20px;
+      margin: 0;
     }
+
     .container {
       background: white;
       padding: 20px;
@@ -19,7 +23,9 @@
       max-width: 450px;
       margin: auto;
     }
+
     h2 { color: #d40000; }
+
     button {
       background: #d40000;
       color: white;
@@ -28,17 +34,30 @@
       border-radius: 8px;
       font-size: 16px;
       margin: 8px;
+      cursor: pointer;
     }
-    #reader { width: 100%; margin-top: 15px; }
-    #message { margin-top: 15px; font-weight: bold; }
+
+    #reader {
+      width: 100%;
+      margin-top: 15px;
+    }
+
+    #message {
+      margin-top: 15px;
+      font-weight: bold;
+      overflow-wrap: anywhere;
+    }
   </style>
 </head>
+
 <body>
   <div class="container">
     <h2>SHELL BARCODE SCANNER</h2>
     <p>Halakan kamera pada barcode barang.</p>
+
     <button onclick="startScan()">MULA SCAN</button>
     <button onclick="closeScanner()">TUTUP</button>
+
     <div id="reader"></div>
     <div id="message">Sedia untuk mengimbas.</div>
   </div>
@@ -55,6 +74,8 @@
       }
 
       try {
+        busy = false;
+
         document.getElementById("message").textContent =
           "Mengesan kamera...";
 
@@ -65,38 +86,42 @@
         }
 
         const backCamera =
-          cameras.find(c => /back|rear|environment|belakang/i.test(c.label))
-          || cameras[cameras.length - 1];
+          cameras.find(c =>
+            /back|rear|environment|belakang/i.test(c.label)
+          ) || cameras[cameras.length - 1];
 
         scanner = new Html5Qrcode("reader");
 
         await scanner.start(
           backCamera.id,
-          { fps: 10, qrbox: { width: 280, height: 150 } },
+          {
+            fps: 10,
+            qrbox: { width: 280, height: 150 }
+          },
+
           async (decodedText) => {
             if (busy) return;
+
             busy = true;
 
             document.getElementById("message").textContent =
               "Barcode berjaya dibaca: " + decodedText;
 
-            await scanner.stop();
+            try {
+              await scanner.stop();
+            } catch (e) {}
 
-          
-if (window.parent && window.parent !== window) {
-  window.parent.postMessage({
-    type: "SHELL_BARCODE_RESULT",
-    barcode: decodedText
-  }, "*");
-} else {
-  document.getElementById("message").textContent =
-    "Barcode berjaya dibaca tetapi halaman Stock Take tidak dijumpai.";
-}
-
+            if (window.parent && window.parent !== window) {
+              window.parent.postMessage({
+                type: "SHELL_BARCODE_RESULT",
+                barcode: decodedText
+              }, "*");
+            } else {
+              document.getElementById("message").textContent =
+                "Halaman Stock Take tidak dijumpai.";
             }
-
-            setTimeout(() => window.close(), 700);
           },
+
           () => {}
         );
 
@@ -111,9 +136,14 @@ if (window.parent && window.parent !== window) {
 
     async function closeScanner() {
       if (scanner) {
-        try { await scanner.stop(); } catch(e) {}
+        try {
+          await scanner.stop();
+        } catch (e) {}
       }
-      window.close();
+
+      document.getElementById("reader").innerHTML = "";
+      document.getElementById("message").textContent =
+        "Kamera ditutup.";
     }
   </script>
 </body>
