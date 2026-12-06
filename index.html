@@ -7,9 +7,7 @@
   <script src="https://unpkg.com/@zxing/browser@0.2.1"></script>
 
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -27,9 +25,7 @@
       text-align: center;
     }
 
-    h2 {
-      color: #d71920;
-    }
+    h2 { color: #d71920; }
 
     video {
       width: 100%;
@@ -53,7 +49,6 @@
       background: #d71920;
       color: white;
       font-weight: bold;
-      cursor: pointer;
     }
   </style>
 </head>
@@ -61,18 +56,13 @@
 <body>
   <div class="container">
     <h2>SHELL BARCODE SCANNER</h2>
-
     <p>Halakan kamera pada barcode barang.</p>
 
     <video id="video" autoplay muted playsinline></video>
 
-    <div id="message">
-      Sedang mengaktifkan kamera...
-    </div>
+    <div id="message">Sedang mengaktifkan kamera...</div>
 
-    <button onclick="closeScanner()">
-      TUTUP KAMERA
-    </button>
+    <button onclick="closeScanner()">TUTUP KAMERA</button>
   </div>
 
   <script>
@@ -82,17 +72,13 @@
 
     async function startScan() {
       try {
-        if (!window.ZXingBrowser) {
-          throw new Error("ZXing gagal dimuatkan.");
-        }
-
         codeReader =
           new ZXingBrowser.BrowserMultiFormatReader();
 
         const video = document.getElementById("video");
 
         document.getElementById("message").textContent =
-          "Meminta kebenaran kamera...";
+          "Mengaktifkan kamera...";
 
         cameraControls =
           await codeReader.decodeFromConstraints(
@@ -105,27 +91,36 @@
               }
             },
             video,
-            (result, error, controls) => {
-
+            (result, error) => {
               if (!result || busy) return;
 
               busy = true;
 
               const barcode = result.getText();
 
-              document.getElementById("message").textContent =
-                "Barcode berjaya dibaca: " + barcode;
-
-              if (controls) {
-                controls.stop();
+              if (cameraControls) {
+                cameraControls.stop();
               }
 
-              if (window.opener && !window.opener.closed) {
+              const message = {
+                type: "SHELL_BARCODE_RESULT",
+                barcode: barcode
+              };
 
-                window.opener.postMessage({
-  type: "SHELL_BARCODE_RESULT",
-  barcode: barcode
-}, "*");
+              if (window.parent !== window) {
+                window.parent.postMessage(message, "*");
+
+                document.getElementById("message").textContent =
+                  "Barcode berjaya dihantar: " + barcode;
+
+              } else if (
+                window.opener &&
+                !window.opener.closed
+              ) {
+                window.opener.postMessage(message, "*");
+
+                document.getElementById("message").textContent =
+                  "Barcode berjaya dihantar: " + barcode;
 
               } else {
                 document.getElementById("message").textContent =
