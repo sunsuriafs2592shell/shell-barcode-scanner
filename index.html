@@ -68,7 +68,11 @@
 
     async function startScan() {
       try {
-        scanner = new Html5Qrcode("reader");
+        scanner = new Html5Qrcode("reader", {
+  formatsToSupport: [
+    Html5QrcodeSupportedFormats.EAN_13
+  ]
+});
 
         const cameras = await Html5Qrcode.getCameras();
 
