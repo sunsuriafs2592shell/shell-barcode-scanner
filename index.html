@@ -4,6 +4,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shell Barcode Scanner</title>
 
+  <script src="https://unpkg.com/@zxing/library@0.23.0"></script>
   <script src="https://unpkg.com/@zxing/browser@0.2.1"></script>
 
   <style>
@@ -72,8 +73,38 @@
 
     async function startScan() {
       try {
+
+        const hints = new Map();
+
+        hints.set(
+          ZXing.DecodeHintType.POSSIBLE_FORMATS,
+          [
+            ZXing.BarcodeFormat.UPC_E,
+            ZXing.BarcodeFormat.UPC_A,
+            ZXing.BarcodeFormat.EAN_8,
+            ZXing.BarcodeFormat.EAN_13,
+            ZXing.BarcodeFormat.CODE_39,
+            ZXing.BarcodeFormat.CODE_93,
+            ZXing.BarcodeFormat.CODE_128,
+            ZXing.BarcodeFormat.CODABAR,
+            ZXing.BarcodeFormat.ITF,
+            ZXing.BarcodeFormat.QR_CODE,
+            ZXing.BarcodeFormat.DATA_MATRIX,
+            ZXing.BarcodeFormat.AZTEC,
+            ZXing.BarcodeFormat.PDF_417,
+            ZXing.BarcodeFormat.MAXICODE,
+            ZXing.BarcodeFormat.RSS_14,
+            ZXing.BarcodeFormat.RSS_EXPANDED
+          ]
+        );
+
+        hints.set(
+          ZXing.DecodeHintType.TRY_HARDER,
+          true
+        );
+
         codeReader =
-          new ZXingBrowser.BrowserMultiFormatReader();
+          new ZXingBrowser.BrowserMultiFormatReader(hints);
 
         const video = document.getElementById("video");
 
@@ -92,6 +123,7 @@
             },
             video,
             (result, error) => {
+
               if (!result || busy) return;
 
               busy = true;
@@ -108,6 +140,7 @@
               };
 
               if (window.parent !== window) {
+
                 window.parent.postMessage(message, "*");
 
                 document.getElementById("message").textContent =
@@ -117,12 +150,14 @@
                 window.opener &&
                 !window.opener.closed
               ) {
+
                 window.opener.postMessage(message, "*");
 
                 document.getElementById("message").textContent =
                   "Barcode berjaya dihantar: " + barcode;
 
               } else {
+
                 document.getElementById("message").textContent =
                   "Barcode dibaca: " + barcode;
               }
@@ -133,6 +168,7 @@
           "Kamera aktif. Halakan pada barcode.";
 
       } catch (error) {
+
         document.getElementById("message").textContent =
           "Tidak dapat membuka kamera: " + error.message;
       }
