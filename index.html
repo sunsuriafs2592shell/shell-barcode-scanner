@@ -69,33 +69,23 @@
     async function startScan() {
       try {
         scanner = new Html5Qrcode("reader", {
-  formatsToSupport: [
+          formatsToSupport: [
   Html5QrcodeSupportedFormats.EAN_8,
-  Html5QrcodeSupportedFormats.EAN_13
+  Html5QrcodeSupportedFormats.EAN_13,
+  Html5QrcodeSupportedFormats.UPC_E
 ]
-});
-
-        const cameras = await Html5Qrcode.getCameras();
-
-        if (!cameras || cameras.length === 0) {
-          throw new Error("Kamera tidak dijumpai.");
-        }
-
-        const backCamera =
-          cameras.find(camera =>
-            /back|rear|environment/i.test(camera.label)
-          ) || cameras[cameras.length - 1];
+        });
 
         await scanner.start(
-  { facingMode: "environment" },
-  {
-    fps: 15,
-    videoConstraints: {
-      facingMode: "environment",
-      width: { ideal: 1920 },
-      height: { ideal: 1080 }
-    }
-  },
+          { facingMode: "environment" },
+          {
+            fps: 10,
+            videoConstraints: {
+              facingMode: "environment",
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            }
+          },
           async (decodedText) => {
             if (busy) return;
             busy = true;
