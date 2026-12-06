@@ -123,9 +123,9 @@
               if (window.opener && !window.opener.closed) {
 
                 window.opener.postMessage({
-                  type: "SHELL_BARCODE_RESULT",
-                  barcode: barcode
-                }, "https://script.google.com");
+  type: "SHELL_BARCODE_RESULT",
+  barcode: barcode
+}, "*");
 
               } else {
                 document.getElementById("message").textContent =
