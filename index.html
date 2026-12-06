@@ -4,38 +4,28 @@
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shell Barcode Scanner</title>
-
   <script src="https://unpkg.com/html5-qrcode"></script>
 
   <style>
+    * { box-sizing: border-box; }
+
     body {
+      margin: 0;
+      padding: 15px;
       font-family: Arial, sans-serif;
       background: #f4f4f4;
-      text-align: center;
-      padding: 20px;
-      margin: 0;
     }
 
     .container {
-      background: white;
-      padding: 20px;
-      border-radius: 15px;
-      max-width: 450px;
+      max-width: 500px;
       margin: auto;
+      padding: 18px;
+      background: white;
+      border-radius: 15px;
+      text-align: center;
     }
 
-    h2 { color: #d40000; }
-
-    button {
-      background: #d40000;
-      color: white;
-      border: 0;
-      padding: 14px 22px;
-      border-radius: 8px;
-      font-size: 16px;
-      margin: 8px;
-      cursor: pointer;
-    }
+    h2 { color: #d71920; }
 
     #reader {
       width: 100%;
@@ -43,9 +33,21 @@
     }
 
     #message {
-      margin-top: 15px;
-      font-weight: bold;
+      margin: 15px 0;
+      font-size: 14px;
+      color: #333;
       overflow-wrap: anywhere;
+    }
+
+    button {
+      width: 100%;
+      padding: 13px;
+      border: 0;
+      border-radius: 8px;
+      background: #d71920;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
     }
   </style>
 </head>
@@ -55,11 +57,10 @@
     <h2>SHELL BARCODE SCANNER</h2>
     <p>Halakan kamera pada barcode barang.</p>
 
-    <button onclick="startScan()">MULA SCAN</button>
-    <button onclick="closeScanner()">TUTUP</button>
-
     <div id="reader"></div>
-    <div id="message">Sedia untuk mengimbas.</div>
+    <div id="message">Sedang mengaktifkan kamera...</div>
+
+    <button onclick="closeScanner()">TUTUP KAMERA</button>
   </div>
 
   <script>
@@ -67,17 +68,8 @@
     let busy = false;
 
     async function startScan() {
-      if (typeof Html5Qrcode === "undefined") {
-        document.getElementById("message").textContent =
-          "Scanner gagal dimuatkan. Semak internet.";
-        return;
-      }
-
       try {
-        busy = false;
-
-        document.getElementById("message").textContent =
-          "Mengesan kamera...";
+        scanner = new Html5Qrcode("reader");
 
         const cameras = await Html5Qrcode.getCameras();
 
@@ -86,11 +78,9 @@
         }
 
         const backCamera =
-          cameras.find(c =>
-            /back|rear|environment|belakang/i.test(c.label)
+          cameras.find(camera =>
+            /back|rear|environment/i.test(camera.label)
           ) || cameras[cameras.length - 1];
-
-        scanner = new Html5Qrcode("reader");
 
         await scanner.start(
           backCamera.id,
@@ -98,10 +88,8 @@
             fps: 10,
             qrbox: { width: 280, height: 150 }
           },
-
           async (decodedText) => {
             if (busy) return;
-
             busy = true;
 
             document.getElementById("message").textContent =
@@ -111,17 +99,16 @@
               await scanner.stop();
             } catch (e) {}
 
-            if (window.parent && window.parent !== window) {
-              window.parent.postMessage({
+            if (window.opener && !window.opener.closed) {
+              window.opener.postMessage({
                 type: "SHELL_BARCODE_RESULT",
                 barcode: decodedText
               }, "*");
             } else {
               document.getElementById("message").textContent =
-                "Halaman Stock Take tidak dijumpai.";
+                "Barcode dibaca: " + decodedText;
             }
           },
-
           () => {}
         );
 
@@ -130,7 +117,7 @@
 
       } catch (error) {
         document.getElementById("message").textContent =
-          "Ralat kamera: " + error.message;
+          "Tidak dapat membuka kamera: " + error;
       }
     }
 
@@ -141,10 +128,10 @@
         } catch (e) {}
       }
 
-      document.getElementById("reader").innerHTML = "";
-      document.getElementById("message").textContent =
-        "Kamera ditutup.";
+      window.close();
     }
+
+    window.addEventListener("load", startScan);
   </script>
 </body>
 </html>
