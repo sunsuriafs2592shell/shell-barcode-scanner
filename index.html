@@ -30,6 +30,11 @@
     #reader {
       width: 100%;
       margin-top: 15px;
+      overflow: hidden;
+    }
+
+    #reader video {
+      object-fit: cover;
     }
 
     #message {
@@ -69,7 +74,18 @@
 
     async function startScan() {
       try {
-        scanner = new Html5Qrcode("reader");
+        scanner = new Html5Qrcode("reader", {
+          formatsToSupport: [
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39,
+            Html5QrcodeSupportedFormats.ITF,
+            Html5QrcodeSupportedFormats.CODABAR
+          ]
+        });
 
         const cameras = await Html5Qrcode.getCameras();
 
@@ -85,8 +101,9 @@
         await scanner.start(
           backCamera.id,
           {
-            fps: 10,
-            qrbox: { width: 280, height: 150 }
+            fps: 15,
+            aspectRatio: 1.777,
+            disableFlip: true
           },
           async (decodedText) => {
             if (busy) return;
@@ -104,9 +121,6 @@
                 type: "SHELL_BARCODE_RESULT",
                 barcode: decodedText
               }, "*");
-            } else {
-              document.getElementById("message").textContent =
-                "Barcode dibaca: " + decodedText;
             }
           },
           () => {}
