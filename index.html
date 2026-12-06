@@ -82,15 +82,17 @@
 
             await scanner.stop();
 
-            if (window.opener && !window.opener.closed) {
-              window.opener.postMessage({
-                type: "SHELL_BARCODE_RESULT",
-                barcode: decodedText
-              }, "*");
-            } else {
-              document.getElementById("message").textContent =
-                "Barcode: " + decodedText +
-                " — Tetingkap asal tidak dijumpai.";
+          
+if (window.parent && window.parent !== window) {
+  window.parent.postMessage({
+    type: "SHELL_BARCODE_RESULT",
+    barcode: decodedText
+  }, "*");
+} else {
+  document.getElementById("message").textContent =
+    "Barcode berjaya dibaca tetapi halaman Stock Take tidak dijumpai.";
+}
+
             }
 
             setTimeout(() => window.close(), 700);
