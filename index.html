@@ -86,10 +86,15 @@
           ) || cameras[cameras.length - 1];
 
         await scanner.start(
-          backCamera.id,
-          {
-            fps: 10,
-          },
+  { facingMode: "environment" },
+  {
+    fps: 15,
+    videoConstraints: {
+      facingMode: "environment",
+      width: { ideal: 1920 },
+      height: { ideal: 1080 }
+    }
+  },
           async (decodedText) => {
             if (busy) return;
             busy = true;
