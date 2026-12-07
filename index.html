@@ -99,8 +99,8 @@
         );
 
         codeReader =
-  new ZXingBrowser.BrowserMultiFormatReader(hints)
-        
+          new ZXingBrowser.BrowserMultiFormatReader(hints);
+
         const video = document.getElementById("video");
 
         document.getElementById("message").textContent =
@@ -112,8 +112,8 @@
               audio: false,
               video: {
                 facingMode: { ideal: "environment" },
-                width: { ideal: 1280 },
-                height: { ideal: 720 }
+                width: { ideal: 1920 },
+                height: { ideal: 1080 }
               }
             },
             video,
@@ -158,6 +158,32 @@
               }
             }
           );
+
+        // AUTOFOCUS KAMERA
+        try {
+          const stream = video.srcObject;
+
+          if (stream) {
+            const track = stream.getVideoTracks()[0];
+
+            if (track && track.getCapabilities) {
+              const capabilities = track.getCapabilities();
+
+              if (
+                capabilities.focusMode &&
+                capabilities.focusMode.includes("continuous")
+              ) {
+                await track.applyConstraints({
+                  advanced: [
+                    { focusMode: "continuous" }
+                  ]
+                });
+              }
+            }
+          }
+        } catch (focusError) {
+          // Teruskan scan jika autofocus tidak disokong
+        }
 
         document.getElementById("message").textContent =
           "Kamera aktif. Halakan pada barcode.";
