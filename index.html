@@ -70,7 +70,7 @@
 <body>
   <div class="container">
     <h2>SHELL BARCODE SCANNER</h2>
-    <p>Halakan kamera pada barcode barang.</p>
+    <p>Letakkan barcode di tengah kamera.</p>
 
     <video id="video" autoplay muted playsinline></video>
 
@@ -86,75 +86,167 @@
 
   <script>
     let codeReader = null;
+    let cropReader = null;
     let cameraControls = null;
     let busy = false;
 
-    let zoomLevel = 1;
-    let minZoom = 1;
-    let maxZoom = 1;
-    let zoomStep = 0.5;
-    let videoTrack = null;
+    let cropZoom = 1;
+    let cropActive = false;
+    let lastCropScan = 0;
+    let animationFrame = null;
 
-    async function changeZoom(amount) {
-      if (!videoTrack) {
-        document.getElementById("message").textContent =
-          "Kamera belum bersedia.";
-        return;
-      }
+    const hints = new Map();
 
-      const newZoom = Math.max(
-        minZoom,
-        Math.min(maxZoom, zoomLevel + amount)
+    hints.set(
+      ZXing.DecodeHintType.POSSIBLE_FORMATS,
+      [
+        ZXing.BarcodeFormat.UPC_E,
+        ZXing.BarcodeFormat.UPC_A,
+        ZXing.BarcodeFormat.EAN_8,
+        ZXing.BarcodeFormat.EAN_13,
+        ZXing.BarcodeFormat.CODE_39,
+        ZXing.BarcodeFormat.CODE_93,
+        ZXing.BarcodeFormat.CODE_128,
+        ZXing.BarcodeFormat.CODABAR,
+        ZXing.BarcodeFormat.ITF,
+        ZXing.BarcodeFormat.RSS_14,
+        ZXing.BarcodeFormat.RSS_EXPANDED
+      ]
+    );
+
+    hints.set(
+      ZXing.DecodeHintType.TRY_HARDER,
+      true
+    );
+
+    function changeZoom(amount) {
+      cropZoom = Math.max(
+        1,
+        Math.min(3, cropZoom + amount)
       );
 
-      if (newZoom === zoomLevel) return;
+      document.getElementById("message").textContent =
+        "Crop zoom: " + cropZoom.toFixed(1) + "x. Letakkan barcode di tengah.";
+    }
 
-      try {
-        await videoTrack.applyConstraints({
-          advanced: [
-            { zoom: newZoom }
-          ]
-        });
+    function stopCropScan() {
+      cropActive = false;
 
-        zoomLevel = newZoom;
-
-        document.getElementById("message").textContent =
-          "Zoom kamera: " + zoomLevel.toFixed(1) + "x";
-
-      } catch (error) {
-        document.getElementById("message").textContent =
-          "Telefon tidak menyokong kawalan zoom kamera.";
+      if (animationFrame) {
+        cancelAnimationFrame(animationFrame);
+        animationFrame = null;
       }
+    }
+
+    function handleBarcode(barcode) {
+      if (!barcode || busy) return;
+
+      busy = true;
+      stopCropScan();
+
+      if (cameraControls) {
+        cameraControls.stop();
+      }
+
+      const message = {
+        type: "SHELL_BARCODE_RESULT",
+        barcode: barcode
+      };
+
+      if (window.parent !== window) {
+
+        window.parent.postMessage(message, "*");
+
+        document.getElementById("message").textContent =
+          "Barcode berjaya dihantar: " + barcode;
+
+      } else if (
+        window.opener &&
+        !window.opener.closed
+      ) {
+
+        window.opener.postMessage(message, "*");
+
+        document.getElementById("message").textContent =
+          "Barcode berjaya dihantar: " + barcode;
+
+      } else {
+
+        document.getElementById("message").textContent =
+          "Barcode dibaca: " + barcode;
+      }
+    }
+
+    function startCropScan(video) {
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d", {
+        willReadFrequently: true
+      });
+
+      cropActive = true;
+
+      function scanFrame(timestamp) {
+        if (!cropActive || busy) return;
+
+        animationFrame = requestAnimationFrame(scanFrame);
+
+        if (
+          !video.videoWidth ||
+          !video.videoHeight ||
+          timestamp - lastCropScan < 150
+        ) {
+          return;
+        }
+
+        lastCropScan = timestamp;
+
+        try {
+          const videoWidth = video.videoWidth;
+          const videoHeight = video.videoHeight;
+
+          // Potong bahagian tengah imej kamera
+          const cropWidth = videoWidth * 0.90 / cropZoom;
+          const cropHeight = videoHeight * 0.65 / cropZoom;
+
+          const startX = (videoWidth - cropWidth) / 2;
+          const startY = (videoHeight - cropHeight) / 2;
+
+          // Besarkan imej crop sebanyak 2 kali
+          canvas.width = Math.round(cropWidth * 2);
+          canvas.height = Math.round(cropHeight * 2);
+
+          context.drawImage(
+            video,
+            startX,
+            startY,
+            cropWidth,
+            cropHeight,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+          );
+
+          const result = cropReader.decodeFromCanvas(canvas);
+
+          if (result) {
+            handleBarcode(result.getText());
+          }
+
+        } catch (error) {
+          // Teruskan cuba pada frame seterusnya
+        }
+      }
+
+      animationFrame = requestAnimationFrame(scanFrame);
     }
 
     async function startScan() {
       try {
-
-        const hints = new Map();
-
-        hints.set(
-          ZXing.DecodeHintType.POSSIBLE_FORMATS,
-          [
-            ZXing.BarcodeFormat.UPC_E,
-            ZXing.BarcodeFormat.UPC_A,
-            ZXing.BarcodeFormat.EAN_8,
-            ZXing.BarcodeFormat.EAN_13,
-            ZXing.BarcodeFormat.CODE_39,
-            ZXing.BarcodeFormat.CODE_93,
-            ZXing.BarcodeFormat.CODE_128,
-            ZXing.BarcodeFormat.CODABAR,
-            ZXing.BarcodeFormat.ITF,
-            ZXing.BarcodeFormat.RSS_14,
-            ZXing.BarcodeFormat.RSS_EXPANDED
-          ]
-        );
-
-        hints.set(
-          ZXing.DecodeHintType.TRY_HARDER,
-          true
-        );
-
         codeReader =
+          new ZXingBrowser.BrowserMultiFormatReader(hints);
+
+        cropReader =
           new ZXingBrowser.BrowserMultiFormatReader(hints);
 
         const video = document.getElementById("video");
@@ -177,81 +269,18 @@
 
               if (!result || busy) return;
 
-              busy = true;
-
-              const barcode = result.getText();
-
-              if (cameraControls) {
-                cameraControls.stop();
-              }
-
-              const message = {
-                type: "SHELL_BARCODE_RESULT",
-                barcode: barcode
-              };
-
-              if (window.parent !== window) {
-
-                window.parent.postMessage(message, "*");
-
-                document.getElementById("message").textContent =
-                  "Barcode berjaya dihantar: " + barcode;
-
-              } else if (
-                window.opener &&
-                !window.opener.closed
-              ) {
-
-                window.opener.postMessage(message, "*");
-
-                document.getElementById("message").textContent =
-                  "Barcode berjaya dihantar: " + barcode;
-
-              } else {
-
-                document.getElementById("message").textContent =
-                  "Barcode dibaca: " + barcode;
-              }
+              handleBarcode(result.getText());
             }
           );
 
-        // Dapatkan keupayaan zoom kamera
-        const stream = video.srcObject;
-
-        if (stream) {
-          videoTrack = stream.getVideoTracks()[0];
-
-          if (videoTrack && videoTrack.getCapabilities) {
-            const capabilities = videoTrack.getCapabilities();
-
-            if (capabilities.zoom) {
-              minZoom = capabilities.zoom.min;
-              maxZoom = Math.min(capabilities.zoom.max, 4);
-
-              zoomStep = capabilities.zoom.step || 0.5;
-
-              zoomLevel = Math.max(
-                minZoom,
-                Math.min(1, maxZoom)
-              );
-
-              await videoTrack.applyConstraints({
-                advanced: [
-                  { zoom: zoomLevel }
-                ]
-              });
-
-            } else {
-              document.getElementById("message").textContent =
-                "Kamera aktif. Zoom kamera tidak disokong.";
-            }
-          }
-        }
-
         document.getElementById("message").textContent =
-          "Kamera aktif. Halakan pada barcode.";
+          "Kamera aktif. Letakkan barcode di tengah.";
+
+        startCropScan(video);
 
       } catch (error) {
+
+        stopCropScan();
 
         document.getElementById("message").textContent =
           "Tidak dapat membuka kamera: " + error.message;
@@ -259,11 +288,12 @@
     }
 
     function closeScanner() {
+      stopCropScan();
+
       if (cameraControls) {
         cameraControls.stop();
       }
 
-      videoTrack = null;
       window.close();
     }
 
