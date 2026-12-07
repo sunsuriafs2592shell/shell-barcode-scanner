@@ -24,6 +24,7 @@
       background: white;
       border-radius: 15px;
       text-align: center;
+      overflow: hidden;
     }
 
     h2 { color: #d71920; }
@@ -33,6 +34,18 @@
       margin-top: 15px;
       border-radius: 10px;
       background: #222;
+    }
+
+    .zoom-controls {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .zoom-controls button {
+      width: 50%;
+      background: #333;
+      font-size: 20px;
     }
 
     #message {
@@ -61,6 +74,11 @@
 
     <video id="video" autoplay muted playsinline></video>
 
+    <div class="zoom-controls">
+      <button onclick="changeZoom(-0.5)">− ZOOM</button>
+      <button onclick="changeZoom(0.5)">+ ZOOM</button>
+    </div>
+
     <div id="message">Sedang mengaktifkan kamera...</div>
 
     <button onclick="closeScanner()">TUTUP KAMERA</button>
@@ -70,6 +88,44 @@
     let codeReader = null;
     let cameraControls = null;
     let busy = false;
+
+    let zoomLevel = 1;
+    let minZoom = 1;
+    let maxZoom = 1;
+    let zoomStep = 0.5;
+    let videoTrack = null;
+
+    async function changeZoom(amount) {
+      if (!videoTrack) {
+        document.getElementById("message").textContent =
+          "Kamera belum bersedia.";
+        return;
+      }
+
+      const newZoom = Math.max(
+        minZoom,
+        Math.min(maxZoom, zoomLevel + amount)
+      );
+
+      if (newZoom === zoomLevel) return;
+
+      try {
+        await videoTrack.applyConstraints({
+          advanced: [
+            { zoom: newZoom }
+          ]
+        });
+
+        zoomLevel = newZoom;
+
+        document.getElementById("message").textContent =
+          "Zoom kamera: " + zoomLevel.toFixed(1) + "x";
+
+      } catch (error) {
+        document.getElementById("message").textContent =
+          "Telefon tidak menyokong kawalan zoom kamera.";
+      }
+    }
 
     async function startScan() {
       try {
@@ -112,8 +168,8 @@
               audio: false,
               video: {
                 facingMode: { ideal: "environment" },
-                width: { ideal: 1920 },
-                height: { ideal: 1080 }
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
               }
             },
             video,
@@ -159,30 +215,37 @@
             }
           );
 
-        // AUTOFOCUS KAMERA
-        try {
-          const stream = video.srcObject;
+        // Dapatkan keupayaan zoom kamera
+        const stream = video.srcObject;
 
-          if (stream) {
-            const track = stream.getVideoTracks()[0];
+        if (stream) {
+          videoTrack = stream.getVideoTracks()[0];
 
-            if (track && track.getCapabilities) {
-              const capabilities = track.getCapabilities();
+          if (videoTrack && videoTrack.getCapabilities) {
+            const capabilities = videoTrack.getCapabilities();
 
-              if (
-                capabilities.focusMode &&
-                capabilities.focusMode.includes("continuous")
-              ) {
-                await track.applyConstraints({
-                  advanced: [
-                    { focusMode: "continuous" }
-                  ]
-                });
-              }
+            if (capabilities.zoom) {
+              minZoom = capabilities.zoom.min;
+              maxZoom = Math.min(capabilities.zoom.max, 4);
+
+              zoomStep = capabilities.zoom.step || 0.5;
+
+              zoomLevel = Math.max(
+                minZoom,
+                Math.min(1, maxZoom)
+              );
+
+              await videoTrack.applyConstraints({
+                advanced: [
+                  { zoom: zoomLevel }
+                ]
+              });
+
+            } else {
+              document.getElementById("message").textContent =
+                "Kamera aktif. Zoom kamera tidak disokong.";
             }
           }
-        } catch (focusError) {
-          // Teruskan scan jika autofocus tidak disokong
         }
 
         document.getElementById("message").textContent =
@@ -200,6 +263,7 @@
         cameraControls.stop();
       }
 
+      videoTrack = null;
       window.close();
     }
 
