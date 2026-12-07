@@ -24,7 +24,6 @@
       background: white;
       border-radius: 15px;
       text-align: center;
-      overflow: hidden;
     }
 
     h2 { color: #d71920; }
@@ -34,18 +33,6 @@
       margin-top: 15px;
       border-radius: 10px;
       background: #222;
-    }
-
-    .zoom-controls {
-      display: flex;
-      gap: 10px;
-      margin-top: 12px;
-    }
-
-    .zoom-controls button {
-      width: 50%;
-      background: #333;
-      font-size: 20px;
     }
 
     #message {
@@ -70,14 +57,9 @@
 <body>
   <div class="container">
     <h2>SHELL BARCODE SCANNER</h2>
-    <p>Letakkan barcode di tengah kamera.</p>
+    <p>Halakan kamera pada barcode barang.</p>
 
     <video id="video" autoplay muted playsinline></video>
-
-    <div class="zoom-controls">
-      <button onclick="changeZoom(-0.5)">− ZOOM</button>
-      <button onclick="changeZoom(0.5)">+ ZOOM</button>
-    </div>
 
     <div id="message">Sedang mengaktifkan kamera...</div>
 
@@ -86,167 +68,42 @@
 
   <script>
     let codeReader = null;
-    let cropReader = null;
     let cameraControls = null;
     let busy = false;
 
-    let cropZoom = 1;
-    let cropActive = false;
-    let lastCropScan = 0;
-    let animationFrame = null;
-
-    const hints = new Map();
-
-    hints.set(
-      ZXing.DecodeHintType.POSSIBLE_FORMATS,
-      [
-        ZXing.BarcodeFormat.UPC_E,
-        ZXing.BarcodeFormat.UPC_A,
-        ZXing.BarcodeFormat.EAN_8,
-        ZXing.BarcodeFormat.EAN_13,
-        ZXing.BarcodeFormat.CODE_39,
-        ZXing.BarcodeFormat.CODE_93,
-        ZXing.BarcodeFormat.CODE_128,
-        ZXing.BarcodeFormat.CODABAR,
-        ZXing.BarcodeFormat.ITF,
-        ZXing.BarcodeFormat.RSS_14,
-        ZXing.BarcodeFormat.RSS_EXPANDED
-      ]
-    );
-
-    hints.set(
-      ZXing.DecodeHintType.TRY_HARDER,
-      true
-    );
-
-    function changeZoom(amount) {
-      cropZoom = Math.max(
-        1,
-        Math.min(3, cropZoom + amount)
-      );
-
-      document.getElementById("message").textContent =
-        "Crop zoom: " + cropZoom.toFixed(1) + "x. Letakkan barcode di tengah.";
-    }
-
-    function stopCropScan() {
-      cropActive = false;
-
-      if (animationFrame) {
-        cancelAnimationFrame(animationFrame);
-        animationFrame = null;
-      }
-    }
-
-    function handleBarcode(barcode) {
-      if (!barcode || busy) return;
-
-      busy = true;
-      stopCropScan();
-
-      if (cameraControls) {
-        cameraControls.stop();
-      }
-
-      const message = {
-        type: "SHELL_BARCODE_RESULT",
-        barcode: barcode
-      };
-
-      if (window.parent !== window) {
-
-        window.parent.postMessage(message, "*");
-
-        document.getElementById("message").textContent =
-          "Barcode berjaya dihantar: " + barcode;
-
-      } else if (
-        window.opener &&
-        !window.opener.closed
-      ) {
-
-        window.opener.postMessage(message, "*");
-
-        document.getElementById("message").textContent =
-          "Barcode berjaya dihantar: " + barcode;
-
-      } else {
-
-        document.getElementById("message").textContent =
-          "Barcode dibaca: " + barcode;
-      }
-    }
-
-    function startCropScan(video) {
-      const canvas = document.createElement("canvas");
-      const context = canvas.getContext("2d", {
-        willReadFrequently: true
-      });
-
-      cropActive = true;
-
-      function scanFrame(timestamp) {
-        if (!cropActive || busy) return;
-
-        animationFrame = requestAnimationFrame(scanFrame);
-
-        if (
-          !video.videoWidth ||
-          !video.videoHeight ||
-          timestamp - lastCropScan < 150
-        ) {
-          return;
-        }
-
-        lastCropScan = timestamp;
-
-        try {
-          const videoWidth = video.videoWidth;
-          const videoHeight = video.videoHeight;
-
-          // Potong bahagian tengah imej kamera
-          const cropWidth = videoWidth * 0.90 / cropZoom;
-          const cropHeight = videoHeight * 0.65 / cropZoom;
-
-          const startX = (videoWidth - cropWidth) / 2;
-          const startY = (videoHeight - cropHeight) / 2;
-
-          // Besarkan imej crop sebanyak 2 kali
-          canvas.width = Math.round(cropWidth * 2);
-          canvas.height = Math.round(cropHeight * 2);
-
-          context.drawImage(
-            video,
-            startX,
-            startY,
-            cropWidth,
-            cropHeight,
-            0,
-            0,
-            canvas.width,
-            canvas.height
-          );
-
-          const result = cropReader.decodeFromCanvas(canvas);
-
-          if (result) {
-            handleBarcode(result.getText());
-          }
-
-        } catch (error) {
-          // Teruskan cuba pada frame seterusnya
-        }
-      }
-
-      animationFrame = requestAnimationFrame(scanFrame);
-    }
-
     async function startScan() {
       try {
-        codeReader =
-          new ZXingBrowser.BrowserMultiFormatReader(hints);
 
-        cropReader =
+        const hints = new Map();
+
+        hints.set(
+          ZXing.DecodeHintType.POSSIBLE_FORMATS,
+          [
+            ZXing.BarcodeFormat.UPC_E,
+            ZXing.BarcodeFormat.UPC_A,
+            ZXing.BarcodeFormat.EAN_8,
+            ZXing.BarcodeFormat.EAN_13,
+            ZXing.BarcodeFormat.CODE_39,
+            ZXing.BarcodeFormat.CODE_93,
+            ZXing.BarcodeFormat.CODE_128,
+            ZXing.BarcodeFormat.CODABAR,
+            ZXing.BarcodeFormat.ITF,
+            ZXing.BarcodeFormat.QR_CODE,
+            ZXing.BarcodeFormat.DATA_MATRIX,
+            ZXing.BarcodeFormat.AZTEC,
+            ZXing.BarcodeFormat.PDF_417,
+            ZXing.BarcodeFormat.MAXICODE,
+            ZXing.BarcodeFormat.RSS_14,
+            ZXing.BarcodeFormat.RSS_EXPANDED
+          ]
+        );
+
+        hints.set(
+          ZXing.DecodeHintType.TRY_HARDER,
+          true
+        );
+
+        codeReader =
           new ZXingBrowser.BrowserMultiFormatReader(hints);
 
         const video = document.getElementById("video");
@@ -269,18 +126,48 @@
 
               if (!result || busy) return;
 
-              handleBarcode(result.getText());
+              busy = true;
+
+              const barcode = result.getText();
+
+              if (cameraControls) {
+                cameraControls.stop();
+              }
+
+              const message = {
+                type: "SHELL_BARCODE_RESULT",
+                barcode: barcode
+              };
+
+              if (window.parent !== window) {
+
+                window.parent.postMessage(message, "*");
+
+                document.getElementById("message").textContent =
+                  "Barcode berjaya dihantar: " + barcode;
+
+              } else if (
+                window.opener &&
+                !window.opener.closed
+              ) {
+
+                window.opener.postMessage(message, "*");
+
+                document.getElementById("message").textContent =
+                  "Barcode berjaya dihantar: " + barcode;
+
+              } else {
+
+                document.getElementById("message").textContent =
+                  "Barcode dibaca: " + barcode;
+              }
             }
           );
 
         document.getElementById("message").textContent =
-          "Kamera aktif. Letakkan barcode di tengah.";
-
-        startCropScan(video);
+          "Kamera aktif. Halakan pada barcode.";
 
       } catch (error) {
-
-        stopCropScan();
 
         document.getElementById("message").textContent =
           "Tidak dapat membuka kamera: " + error.message;
@@ -288,8 +175,6 @@
     }
 
     function closeScanner() {
-      stopCropScan();
-
       if (cameraControls) {
         cameraControls.stop();
       }
