@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html>
 <head>
@@ -76,6 +77,8 @@
 
         const hints = new Map();
 
+        // FORMAT BARCODE SAHAJA
+        // QR Code dan format 2D tidak dibenarkan.
         hints.set(
           ZXing.DecodeHintType.POSSIBLE_FORMATS,
           [
@@ -88,11 +91,6 @@
             ZXing.BarcodeFormat.CODE_128,
             ZXing.BarcodeFormat.CODABAR,
             ZXing.BarcodeFormat.ITF,
-            ZXing.BarcodeFormat.QR_CODE,
-            ZXing.BarcodeFormat.DATA_MATRIX,
-            ZXing.BarcodeFormat.AZTEC,
-            ZXing.BarcodeFormat.PDF_417,
-            ZXing.BarcodeFormat.MAXICODE,
             ZXing.BarcodeFormat.RSS_14,
             ZXing.BarcodeFormat.RSS_EXPANDED
           ]
